@@ -17,9 +17,10 @@ See our published paper:
 ">LAMMPS</a> input file is avalaible in `generate_LAMMPS_input/generate_LAMMPS_configuration_input.ipynb`. New methods to generate parallel cuts are now avalaible. 
 * A simple jupyter notebook to convert coarse-grained dataset to fine-grid dataset is avalaible in `models/regression_CNN/convert_coarse_to_fine.ipynb`
 
-2. Regression and optimization 
-* A python code to perform regression with TensorFlow is avalaible in `models/regression_CNN/tf_fgrid_dnn_validtrain.py`
-* A python code to perform search optimal design with TensorFlow is avalaible in `models/regression_CNN/tf_cnn_search_large_v2.py`
+2. Regression and optimization
+* A python code to perform regression with TensorFlow is avalaible in `models_regression/CNN_regression/tf_fgrid_dnn_validtrain.py`
+* A **PyTorch version** of the CNN regression model is now available in `models_regression/CNN_regression/pytorch_fgrid_cnn_validtrain.py`
+* A python code to perform search optimal design with TensorFlow is avalaible in `models_regression/CNN_regression/tf_cnn_search_large_v2.py`
 * A simple jupyter notebook to perform predictions with scikit-learn package is avalaible in `models/simple/simple_machine_learning.ipynb`
 
 
