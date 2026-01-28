@@ -37,7 +37,7 @@ class CNNRegressor(nn.Module):
         Flatten -> Dense(n_hidden) -> ReLU -> Dense(1)
     """
 
-    def __init__(self, n_hidden=128, input_shape=(30, 80)):
+    def __init__(self, n_hidden=128, input_shape=(6, 16)):
         super(CNNRegressor, self).__init__()
 
         self.input_shape = input_shape
@@ -50,6 +50,9 @@ class CNNRegressor(nn.Module):
         # Pooling layer
         self.pool = nn.MaxPool2d(kernel_size=2, stride=2)
 
+        # Activation (must be defined before _calculate_flatten_size)
+        self.relu = nn.ReLU()
+
         # Calculate the flattened size after convolutions
         # Input: (30, 80) -> conv1+pool: (15, 40) -> conv2+pool: (6, 19) -> conv3+pool: (2, 8)
         # Note: conv2 and conv3 have no padding, so dimensions reduce
@@ -58,9 +61,6 @@ class CNNRegressor(nn.Module):
         # Fully connected layers
         self.fc1 = nn.Linear(self.flatten_size, n_hidden)
         self.fc_out = nn.Linear(n_hidden, 1)
-
-        # Activation
-        self.relu = nn.ReLU()
 
         # Initialize weights similar to TensorFlow
         self._init_weights()
@@ -115,8 +115,15 @@ class CNNRegressor(nn.Module):
         return x
 
 
-def prepare_data():
-    """Load and prepare the fine grid data."""
+def prepare_data(downsample_factor=5):
+    """Load and prepare the fine grid data.
+
+    Parameters
+    ----------
+    downsample_factor : int
+        Factor to downsample the grid by in each dimension.
+        Original grid is 30x80, with factor=5 it becomes 6x16.
+    """
     # Load the 15grid data
     alldata_15G = np.loadtxt('../../mddata/15grid_shuffled.dat')
 
@@ -126,13 +133,28 @@ def prepare_data():
     ncell_x = 34
     ncell_y = 80
 
+    # Original fine grid dimensions
+    orig_rows = 30
+    orig_cols = 80
+
     # Create fine grids
     listFG = []
     for i in range(len(alldata_15G)):
         cutConfigurations = alldata_15G[i, 0:-3]
         inner = generateInnerCell(NCcell_x, NCcell_y, ncell_x, ncell_y)
         inner_wCuts = makeCutsonCell(cutConfigurations, inner, NCcell_x, NCcell_y, ncell_x, ncell_y)
-        listFG.append(inner_wCuts)
+
+        # Downsample the grid to reduce memory usage
+        if downsample_factor > 1:
+            grid_2d = inner_wCuts.reshape(orig_rows, orig_cols)
+            # Use max pooling style downsampling (preserves cuts)
+            new_rows = orig_rows // downsample_factor
+            new_cols = orig_cols // downsample_factor
+            grid_downsampled = grid_2d.reshape(new_rows, downsample_factor,
+                                                new_cols, downsample_factor).max(axis=(1, 3))
+            listFG.append(grid_downsampled.flatten())
+        else:
+            listFG.append(inner_wCuts)
 
     alldata_FG = np.array(listFG)
     alldata_FG = np.append(alldata_FG, alldata_15G[:, -3:], 1)
@@ -159,7 +181,7 @@ def prepare_data():
 
 def train_cnn_regressor(X_train, X_valid, X_test, y_train, y_valid, y_test,
                         n_hidden=128, learning_rate=0.0001, batch_size=200,
-                        epochs=300, device='cpu'):
+                        epochs=300, device='cpu', input_shape=(6, 16)):
     """
     Train a CNN regressor with the given hyperparameters.
 
@@ -198,7 +220,7 @@ def train_cnn_regressor(X_train, X_valid, X_test, y_train, y_valid, y_test,
     train_loader = DataLoader(train_dataset, batch_size=batch_size, shuffle=False)
 
     # Initialize model
-    model = CNNRegressor(n_hidden=n_hidden).to(device)
+    model = CNNRegressor(n_hidden=n_hidden, input_shape=input_shape).to(device)
 
     # Loss and optimizer
     criterion = nn.MSELoss()
@@ -255,11 +277,17 @@ def main():
     device = 'cuda' if torch.cuda.is_available() else 'cpu'
     print(f"Using device: {device}")
 
+    # Downsample factor for grid (5 reduces 30x80 to 6x16)
+    downsample_factor = 5
+    input_shape = (30 // downsample_factor, 80 // downsample_factor)  # (6, 16)
+    print(f"Using grid size: {input_shape[0]}x{input_shape[1]}")
+
     # Prepare data
-    X_train, X_valid, X_test, y_train, y_valid, y_test = prepare_data()
+    X_train, X_valid, X_test, y_train, y_valid, y_test = prepare_data(downsample_factor)
 
     # List of different architectures to test
-    list_hls = [4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048]
+    # list_hls = [4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048]
+    list_hls = [4, 8]
 
     listRMSE = []
     listRMSE_v = []
@@ -269,8 +297,8 @@ def main():
         print(f"\n--- Training with n_hidden={n_hidden} ---")
         nhidden, r2, rmse, r2_v, rmse_v, r2_t, rmse_t = train_cnn_regressor(
             X_train, X_valid, X_test, y_train, y_valid, y_test,
-            n_hidden=n_hidden, learning_rate=0.0001, batch_size=200,
-            epochs=300, device=device
+            n_hidden=n_hidden, learning_rate=0.0001, batch_size=8,
+            epochs=30, device=device, input_shape=input_shape
         )
         listRMSE.append([nhidden, r2, rmse])
         listRMSE_v.append([nhidden, r2_v, rmse_v])
