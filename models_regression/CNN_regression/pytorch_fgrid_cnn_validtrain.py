@@ -42,10 +42,10 @@ class CNNRegressor(nn.Module):
 
         self.input_shape = input_shape
 
-        # Convolutional layers
+        # Convolutional layers (all with padding=1 to preserve spatial dims)
         self.conv1 = nn.Conv2d(1, 16, kernel_size=3, padding=1)
-        self.conv2 = nn.Conv2d(16, 32, kernel_size=3, padding=0)
-        self.conv3 = nn.Conv2d(32, 64, kernel_size=3, padding=0)
+        self.conv2 = nn.Conv2d(16, 32, kernel_size=3, padding=1)
+        self.conv3 = nn.Conv2d(32, 64, kernel_size=3, padding=1)
 
         # Pooling layer
         self.pool = nn.MaxPool2d(kernel_size=2, stride=2)
@@ -71,7 +71,13 @@ class CNNRegressor(nn.Module):
             dummy = torch.zeros(1, 1, self.input_shape[0], self.input_shape[1])
             x = self.pool(self.relu(self.conv1(dummy)))
             x = self.pool(self.relu(self.conv2(x)))
-            x = self.pool(self.relu(self.conv3(x)))
+            # Only apply third pooling if spatial dims are large enough
+            x = self.relu(self.conv3(x))
+            if x.shape[2] >= 2 and x.shape[3] >= 2:
+                x = self.pool(x)
+                self.use_pool3 = True
+            else:
+                self.use_pool3 = False
             self.flatten_size = x.view(1, -1).size(1)
 
     def _init_weights(self):
@@ -102,7 +108,8 @@ class CNNRegressor(nn.Module):
         # Conv block 3
         x = self.conv3(x)
         x = self.relu(x)
-        x = self.pool(x)
+        if self.use_pool3:
+            x = self.pool(x)
 
         # Flatten
         x = x.view(x.size(0), -1)
