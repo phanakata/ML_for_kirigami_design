@@ -20,6 +20,9 @@ See our published paper:
 2. Regression and optimization
 * A python code to perform regression with TensorFlow is avalaible in `models_regression/CNN_regression/tf_fgrid_dnn_validtrain.py`
 * A **PyTorch version** of the CNN regression model is now available in `models_regression/CNN_regression/pytorch_fgrid_cnn_validtrain.py`
+  - Supports configurable grid downsampling to reduce GPU memory usage (default: 5x, reducing 30x80 to 6x16)
+  - Adjustable batch size for memory-constrained GPUs
+  - Architecture adapts automatically to different input grid sizes
 * A python code to perform search optimal design with TensorFlow is avalaible in `models_regression/CNN_regression/tf_cnn_search_large_v2.py`
 * A simple jupyter notebook to perform predictions with scikit-learn package is avalaible in `models/simple/simple_machine_learning.ipynb`
 
